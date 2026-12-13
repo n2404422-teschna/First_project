@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>Бібліотека</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 16px; }
+    input, button { padding: 6px 10px; margin: 4px; }
+    .book { border: 1px solid #ccc; padding: 10px; margin: 8px 0; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Бібліотека</h1>
+
+  <h3>Додати книжку</h3>
+  <input id="title" placeholder="Назва" required>
+  <input id="author" placeholder="Автор" required>
+  <input id="year" type="number" placeholder="Рік" min="1450" max="2026" required>
+  <button onclick="addBook()">Додати</button>
+
+  <h3>Список книжок</h3>
+  <button onclick="loadBooks()">Оновити список</button>
+  <div id="books"></div>
+
+  <script>
+    async function loadBooks() {
+      const res = await fetch('/api/books');
+      const books = await res.json();
+      const box = document.getElementById('books');
+      box.innerHTML = '';
+      for (const b of books) {
+        const div = document.createElement('div');
+        div.className = 'book';
+        div.innerHTML = `
+          <b>#${b.id} ${b.title}</b> — ${b.author} (${b.year})<br>
+          Статус: ${b.available ? 'Вільна' : 'Взята'}<br>
+          <button onclick="borrowBook(${b.id})">Взяти</button>
+          <button onclick="deleteBook(${b.id})">Видалити</button>
+        `;
+        box.appendChild(div);
+      }
+    }
+
+    async function addBook() {
+      const body = {
+        title: document.getElementById('title').value,
+        author: document.getElementById('author').value,
+        year: Number(document.getElementById('year').value)
+      };
+      const res = await fetch('/api/books', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (res.ok) {
+        loadBooks();
+      } else {
+        alert('Помилка перевірки даних (код ' + res.status + ')');
+      }
+    }
+
+    async function borrowBook(id) {
+      const res = await fetch(`/api/books/${id}/borrow`, { method: 'PATCH' });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.detail || 'Помилка');
+      }
+      loadBooks();
+    }
+
+    async function deleteBook(id) {
+      await fetch(`/api/books/${id}`, { method: 'DELETE' });
+      loadBooks();
+    }
+
+    loadBooks();
+  </script>
+</body>
+</html>
