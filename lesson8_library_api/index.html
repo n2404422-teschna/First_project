@@ -15,37 +15,63 @@
   <h3>Додати книжку</h3>
   <input id="title" placeholder="Назва" required>
   <input id="author" placeholder="Автор" required>
-  <input id="year" type="number" placeholder="Рік" min="1450" max="2026" required>
-  <button onclick="addBook()">Додати</button>
+  <input id="year" type="number" placeholder="Рік" min="1450" required>
+  <button type="button" onclick="addBook()">Додати</button>
 
   <h3>Список книжок</h3>
-  <button onclick="loadBooks()">Оновити список</button>
+  <button type="button" onclick="loadBooks()">Оновити список</button>
   <div id="books"></div>
 
   <script>
+    const yearInput = document.getElementById('year');
+    yearInput.max = String(new Date().getFullYear());
+
     async function loadBooks() {
       const res = await fetch('/api/books');
       const books = await res.json();
       const box = document.getElementById('books');
       box.innerHTML = '';
+
       for (const b of books) {
         const div = document.createElement('div');
         div.className = 'book';
-        div.innerHTML = `
-          <b>#${b.id} ${b.title}</b> — ${b.author} (${b.year})<br>
-          Статус: ${b.available ? 'Вільна' : 'Взята'}<br>
-          <button onclick="borrowBook(${b.id})">Взяти</button>
-          <button onclick="deleteBook(${b.id})">Видалити</button>
-        `;
+
+        const header = document.createElement('b');
+        header.textContent = `#${b.id} ${b.title}`;
+
+        const authorSpan = document.createElement('span');
+        authorSpan.textContent = ` — ${b.author} (${b.year})`;
+
+        const statusLine = document.createElement('div');
+        statusLine.textContent = `Статус: ${b.available ? 'Вільна' : 'Взята'}`;
+
+        const actionBtn = document.createElement('button');
+        actionBtn.type = 'button';
+        if (b.available) {
+          actionBtn.textContent = 'Взяти';
+          actionBtn.onclick = () => borrowBook(b.id);
+        } else {
+          actionBtn.textContent = 'Повернути';
+          actionBtn.onclick = () => returnBook(b.id);
+        }
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = 'Видалити';
+        delBtn.onclick = () => deleteBook(b.id);
+
+        div.append(header, authorSpan, statusLine, actionBtn, delBtn);
         box.appendChild(div);
       }
     }
 
     async function addBook() {
+      const titleEl = document.getElementById('title');
+      const authorEl = document.getElementById('author');
       const body = {
-        title: document.getElementById('title').value,
-        author: document.getElementById('author').value,
-        year: Number(document.getElementById('year').value)
+        title: titleEl.value.trim(),
+        author: authorEl.value.trim(),
+        year: Number(yearInput.value)
       };
       const res = await fetch('/api/books', {
         method: 'POST',
@@ -53,6 +79,9 @@
         body: JSON.stringify(body)
       });
       if (res.ok) {
+        titleEl.value = '';
+        authorEl.value = '';
+        yearInput.value = '';
         loadBooks();
       } else {
         alert('Помилка перевірки даних (код ' + res.status + ')');
@@ -61,6 +90,15 @@
 
     async function borrowBook(id) {
       const res = await fetch(`/api/books/${id}/borrow`, { method: 'PATCH' });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.detail || 'Помилка');
+      }
+      loadBooks();
+    }
+
+    async function returnBook(id) {
+      const res = await fetch(`/api/books/${id}/return`, { method: 'PATCH' });
       if (!res.ok) {
         const err = await res.json();
         alert(err.detail || 'Помилка');
